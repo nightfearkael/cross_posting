@@ -31,25 +31,26 @@ def tg_image_downloader(fileid):
 
 @bot.message_handler(content_types=['photo'])
 def new_channel_message(message):
-    if message.content_type == 'photo' and message.caption is not None:
-        text = message.caption
-        fileid = message.photo[-1].file_id
-        downloaded_file = tg_image_downloader(fileid)
-        if message.media_group_id is None:
+    if message.chat.id == tg_group_id:
+        if message.content_type == 'photo' and message.caption is not None:
             text = message.caption
-            list_of_files = [save_image(fileid, downloaded_file)]
-        else:
+            fileid = message.photo[-1].file_id
+            downloaded_file = tg_image_downloader(fileid)
+            if message.media_group_id is None:
+                text = message.caption
+                list_of_files = [save_image(fileid, downloaded_file)]
+            else:
+                save_image(f"{fileid}_{message.media_group_id}", downloaded_file)
+                time.sleep(10)
+                # Ищем в папке все файлы, которым подставился тег медиагруппы
+                list_of_files = get_list_of_files(message.media_group_id)
+        elif message.content_type == 'photo' and message.media_group_id is not None:
+            fileid = message.photo[-1].file_id
+            downloaded_file = tg_image_downloader(fileid)
             save_image(f"{fileid}_{message.media_group_id}", downloaded_file)
-            time.sleep(10)
-            # Ищем в папке все файлы, которым подставился тег медиагруппы
-            list_of_files = get_list_of_files(message.media_group_id)
-    elif message.content_type == 'photo' and message.media_group_id is not None:
-        fileid = message.photo[-1].file_id
-        downloaded_file = tg_image_downloader(fileid)
-        save_image(f"{fileid}_{message.media_group_id}", downloaded_file)
-        return None
+            return None
 
-    asyncio.run(send_max_message(chat_id=max_group_id, message=text, attach=list_of_files))
+        asyncio.run(send_max_message(chat_id=max_group_id, message=text, attach=list_of_files))
 
 
 bot.polling()
