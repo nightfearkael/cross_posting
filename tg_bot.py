@@ -23,34 +23,56 @@ def save_image(filename, content):
     return f"{tmp_dir}{filename}.jpg"
 
 
+def save_video(filename, content):
+    with open(f"{tmp_dir}{filename}.mp4", 'wb') as new_file:
+        new_file.write(content)
+    return f"{tmp_dir}{filename}.mp4"
+
+
 def tg_image_downloader(fileid):
     file_info = bot.get_file(fileid)
     downloaded_file = bot.download_file(file_info.file_path)
     return downloaded_file
 
 
-@bot.message_handler(content_types=['photo'])
+@bot.message_handler(content_types=['photo', 'video'])
 def new_channel_message(message):
     if message.chat.id == tg_group_id:
-        if message.content_type == 'photo' and message.caption is not None:
-            text = message.caption
-            fileid = message.photo[-1].file_id
-            downloaded_file = tg_image_downloader(fileid)
-            if message.media_group_id is None:
-                text = message.caption
-                list_of_files = [save_image(fileid, downloaded_file)]
-            else:
-                save_image(f"{fileid}_{message.media_group_id}", downloaded_file)
-                time.sleep(10)
-                # Ищем в папке все файлы, которым подставился тег медиагруппы
-                list_of_files = get_list_of_files(message.media_group_id)
-        elif message.content_type == 'photo' and message.media_group_id is not None:
-            fileid = message.photo[-1].file_id
-            downloaded_file = tg_image_downloader(fileid)
-            save_image(f"{fileid}_{message.media_group_id}", downloaded_file)
-            return None
+        match message.content_type:
+            case 'photo':
+                fileid = message.photo[-1].file_id
+                downloaded_file = tg_image_downloader(fileid)
+
+                if message.media_group_id is not None:
+                    save_image(f"{fileid}_{message.media_group_id}", downloaded_file)
+                    if message.caption is not None:
+                        text = message.caption
+                        time.sleep(10)
+                        list_of_files = get_list_of_files(message.media_group_id)
+                    else:
+                        return None
+                else:
+                    text = message.caption
+                    list_of_files = [save_image(fileid, downloaded_file)]
+
+            case 'video':
+                fileid = message.video.file_id
+                downloaded_file = tg_image_downloader(fileid)
+
+                if message.media_group_id is not None:
+                    save_video(f"{fileid}_{message.media_group_id}", downloaded_file)
+                    if message.caption is not None:
+                        text = message.caption
+                        time.sleep(10)
+                        list_of_files = get_list_of_files(message.media_group_id)
+                    else:
+                        return None
+                else:
+                    text = message.caption
+                    list_of_files = [save_video(fileid, downloaded_file)]
 
         asyncio.run(send_max_message(chat_id=max_group_id, message=text, attach=list_of_files))
+
 
 
 bot.polling()
